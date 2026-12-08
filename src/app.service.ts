@@ -1,8 +1,14 @@
+
 import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class AppService {
-  getHello(): string {
-    return 'Hello World!';
+  getHello() {
+    return {
+      message: 'Fashion Store API is running successfully!',
+      status: 'success',
+      application: 'Fashion Store Backend',
+      version: '1.0.0',
+    };
   }
 }
