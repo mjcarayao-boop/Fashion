@@ -10,6 +10,14 @@ import { DatabaseService } from '../database/database.service';
 export class ProductsService {
   constructor(private readonly db: DatabaseService) {}
 
+  private readonly allowedSubcategories = [
+    'Tops',
+    'Bottoms',
+    'Dresses',
+    'Shoes',
+    'Accessories',
+  ];
+
   async findAll() {
     return this.db.query(`
       SELECT p.*, c.category_name
@@ -38,6 +46,7 @@ export class ProductsService {
   async create(body: any) {
     const {
       category_id,
+      subcategory,
       product_name,
       description,
       price,
@@ -51,16 +60,28 @@ export class ProductsService {
       );
     }
 
-    if (Number(price) < 0 || !Number.isFinite(Number(price))) {
+    if (
+      !this.allowedSubcategories.includes(subcategory)
+    ) {
+      throw new BadRequestException(
+        'Invalid clothing category',
+      );
+    }
+
+    if (
+      !Number.isFinite(Number(price)) ||
+      Number(price) < 0
+    ) {
       throw new BadRequestException('Invalid product price');
     }
 
     const result: any = await this.db.query(
       `INSERT INTO products
-       (category_id, product_name, description, price, stock, status)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+       (category_id, subcategory, product_name, description, price, stock, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         category_id || null,
+        subcategory,
         product_name,
         description || null,
         price,
@@ -80,6 +101,7 @@ export class ProductsService {
 
     const allowed = [
       'category_id',
+      'subcategory',
       'product_name',
       'description',
       'price',
@@ -92,12 +114,26 @@ export class ProductsService {
     );
 
     if (!fields.length) {
-      throw new BadRequestException('No valid fields provided');
+      throw new BadRequestException(
+        'No valid fields provided',
+      );
+    }
+
+    if (
+      body.subcategory !== undefined &&
+      !this.allowedSubcategories.includes(body.subcategory)
+    ) {
+      throw new BadRequestException(
+        'Invalid clothing category',
+      );
     }
 
     if (
       body.price !== undefined &&
-      (!Number.isFinite(Number(body.price)) || Number(body.price) < 0)
+      (
+        !Number.isFinite(Number(body.price)) ||
+        Number(body.price) < 0
+      )
     ) {
       throw new BadRequestException('Invalid product price');
     }
