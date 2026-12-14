@@ -10,52 +10,63 @@ export class UsersService {
 
   private pool = () => this.db.getPool();
 
-  // CREATE USER
-  async createUser(username: string, password: string, role = 'user') {
+  async createUser(
+    username: string,
+    password: string,
+    role = 'customer',
+  ) {
+    const cleanUsername = username.trim();
+
     const hashed = await bcrypt.hash(password, 10);
 
     const [result] = await this.pool().execute<OkPacket>(
-      'INSERT INTO users (username, password, role) VALUES (?, ?, ?)',
-      [username, hashed, role],
+      `INSERT INTO users (full_name, username, password, role)
+       VALUES (?, ?, ?, ?)`,
+      [cleanUsername, cleanUsername, hashed, role],
     );
 
     return {
       id: result.insertId,
-      username,
+      username: cleanUsername,
       role,
     };
   }
 
-  // FIND USER BY USERNAME
   async findByUsername(username: string) {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, username, password, role, refresh_token FROM users WHERE username = ?',
-      [username],
+      `SELECT id, full_name, username, password,
+              email, phone, address, role, created_at
+       FROM users
+       WHERE username = ?`,
+      [username.trim()],
     );
 
     return rows[0];
   }
 
-  // FIND USER BY ID
   async findById(id: number) {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, username, role, created_at FROM users WHERE id = ?',
+      `SELECT id, full_name, username, email,
+              phone, address, role, created_at
+       FROM users
+       WHERE id = ?`,
       [id],
     );
 
     return rows[0];
   }
 
-  // GET ALL USERS
   async getAll() {
     const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, username, role, created_at FROM users',
+      `SELECT id, full_name, username, email,
+              phone, address, role, created_at
+       FROM users
+       ORDER BY id DESC`,
     );
 
     return rows;
   }
 
-  // UPDATE USER
   async updateUser(
     id: number,
     partial: {
@@ -67,9 +78,14 @@ export class UsersService {
     const fields: string[] = [];
     const values: any[] = [];
 
-    if (partial.username) {
+    if (partial.username !== undefined) {
+      const cleanUsername = partial.username.trim();
+
       fields.push('username = ?');
-      values.push(partial.username);
+      values.push(cleanUsername);
+
+      fields.push('full_name = ?');
+      values.push(cleanUsername);
     }
 
     if (partial.password) {
@@ -79,6 +95,10 @@ export class UsersService {
     }
 
     if (partial.role) {
+      if (!['customer', 'admin'].includes(partial.role)) {
+        throw new Error('Invalid account role.');
+      }
+
       fields.push('role = ?');
       values.push(partial.role);
     }
@@ -89,38 +109,20 @@ export class UsersService {
 
     values.push(id);
 
-    const sql = `UPDATE users SET ${fields.join(', ')} WHERE id = ?`;
-
-    await this.pool().execute(sql, values);
+    await this.pool().execute(
+      `UPDATE users SET ${fields.join(', ')} WHERE id = ?`,
+      values,
+    );
 
     return this.findById(id);
   }
 
-  // DELETE USER
   async deleteUser(id: number) {
-    const [res] = await this.pool().execute(
+    const [result] = await this.pool().execute<OkPacket>(
       'DELETE FROM users WHERE id = ?',
       [id],
     );
 
-    return (res as OkPacket).affectedRows > 0;
-  }
-
-  // SAVE REFRESH TOKEN
-  async setRefreshToken(id: number, refreshToken: string | null) {
-    await this.pool().execute(
-      'UPDATE users SET refresh_token = ? WHERE id = ?',
-      [refreshToken, id],
-    );
-  }
-
-  // FIND USER BY REFRESH TOKEN
-  async findByRefreshToken(refreshToken: string) {
-    const [rows] = await this.pool().execute<RowDataPacket[]>(
-      'SELECT id, username, role FROM users WHERE refresh_token = ?',
-      [refreshToken],
-    );
-
-    return rows[0];
+    return result.affectedRows > 0;
   }
 }

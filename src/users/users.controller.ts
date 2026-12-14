@@ -1,42 +1,79 @@
-import { Controller, Get, Post, Put, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+
+import {
+  Controller,
+  Get,
+  Post,
+  Put,
+  Delete,
+  Body,
+  Param,
+  UseGuards,
+  ParseIntPipe,
+} from '@nestjs/common';
+
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AdminGuard } from '../admin/admin.guard';
 
 @Controller('users')
+@UseGuards(JwtAuthGuard, AdminGuard)
 export class UsersController {
-  constructor(private usersService: UsersService) {}
+  constructor(
+    private readonly usersService: UsersService,
+  ) {}
 
-  // Get all users (protected)
-  @UseGuards(JwtAuthGuard)
+  // GET ALL USERS
   @Get()
   async getAll() {
     return this.usersService.getAll();
   }
 
-  // Get single user by id (protected)
-  @UseGuards(JwtAuthGuard)
+  // GET USER BY ID
   @Get(':id')
-  async getOne(@Param('id') id: string) {
-    return this.usersService.findById(+id);
+  async getOne(
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.usersService.findById(id);
   }
 
-  // Create user (open - for demo)
+  // CREATE CUSTOMER
   @Post()
-  async create(@Body() body: { username: string; password: string }) {
-    return this.usersService.createUser(body.username, body.password);
+  async create(
+    @Body()
+    body: {
+      full_name: string;
+      email: string;
+      password: string;
+    },
+  ) {
+    return this.usersService.createUser(
+      body.full_name,
+      body.email,
+      body.password,
+    );
   }
 
-  // Update user (protected)
-  @UseGuards(JwtAuthGuard)
+  // UPDATE USER
   @Put(':id')
-  async update(@Param('id') id: string, @Body() body: any) {
-    return this.usersService.updateUser(+id, body);
+  async update(
+    @Param('id', ParseIntPipe) id: number,
+    @Body()
+    body: {
+      full_name?: string;
+      email?: string;
+      password?: string;
+      phone?: string;
+      address?: string;
+    },
+  ) {
+    return this.usersService.updateUser(id, body);
   }
 
-  // Delete user (protected)
-  @UseGuards(JwtAuthGuard)
+  // DELETE USER
   @Delete(':id')
-  async remove(@Param('id') id: string) {
-    return this.usersService.deleteUser(+id);
+  async remove(
+    @Param('id', ParseIntPipe) id: number,
+  ) {
+    return this.usersService.deleteUser(id);
   }
 }
