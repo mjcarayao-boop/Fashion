@@ -10,14 +10,6 @@ import { DatabaseService } from '../database/database.service';
 export class ProductsService {
   constructor(private readonly db: DatabaseService) {}
 
-  private readonly allowedSubcategories = [
-    'Tops',
-    'Bottoms',
-    'Dresses',
-    'Shoes',
-    'Accessories',
-  ];
-
   async findAll() {
     return this.db.query(`
       SELECT p.*, c.category_name
@@ -46,25 +38,17 @@ export class ProductsService {
   async create(body: any) {
     const {
       category_id,
-      subcategory,
       product_name,
       description,
       price,
       stock,
       status,
+      image_url,
     } = body;
 
     if (!product_name || price === undefined) {
       throw new BadRequestException(
         'Product name and price are required',
-      );
-    }
-
-    if (
-      !this.allowedSubcategories.includes(subcategory)
-    ) {
-      throw new BadRequestException(
-        'Invalid clothing category',
       );
     }
 
@@ -75,18 +59,22 @@ export class ProductsService {
       throw new BadRequestException('Invalid product price');
     }
 
+    if (image_url && !/^https?:\/\/.+/i.test(image_url)) {
+      throw new BadRequestException('Invalid image URL');
+    }
+
     const result: any = await this.db.query(
       `INSERT INTO products
-       (category_id, subcategory, product_name, description, price, stock, status)
+       (category_id, product_name, description, price, stock, status, image_url)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [
         category_id || null,
-        subcategory,
         product_name,
         description || null,
         price,
         stock ?? 0,
         status || 'active',
+        image_url || null,
       ],
     );
 
@@ -101,12 +89,12 @@ export class ProductsService {
 
     const allowed = [
       'category_id',
-      'subcategory',
       'product_name',
       'description',
       'price',
       'stock',
       'status',
+      'image_url',
     ];
 
     const fields = allowed.filter(
@@ -114,37 +102,29 @@ export class ProductsService {
     );
 
     if (!fields.length) {
-      throw new BadRequestException(
-        'No valid fields provided',
-      );
-    }
-
-    if (
-      body.subcategory !== undefined &&
-      !this.allowedSubcategories.includes(body.subcategory)
-    ) {
-      throw new BadRequestException(
-        'Invalid clothing category',
-      );
+      throw new BadRequestException('No valid fields provided');
     }
 
     if (
       body.price !== undefined &&
-      (
-        !Number.isFinite(Number(body.price)) ||
-        Number(body.price) < 0
-      )
+      (!Number.isFinite(Number(body.price)) ||
+        Number(body.price) < 0)
     ) {
       throw new BadRequestException('Invalid product price');
     }
 
-    const values = fields.map((field) => body[field]);
+    if (
+      body.image_url &&
+      !/^https?:\/\/.+/i.test(body.image_url)
+    ) {
+      throw new BadRequestException('Invalid image URL');
+    }
 
     await this.db.query(
       `UPDATE products SET
        ${fields.map((field) => `${field} = ?`).join(', ')}
        WHERE id = ?`,
-      [...values, id],
+      [...fields.map((field) => body[field]), id],
     );
 
     return {
